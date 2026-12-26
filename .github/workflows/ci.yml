@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t preflight .
+      - name: Start it and check the page and the API answer
+        run: |
+          docker run -d --name preflight -p 3000:3000 preflight
+          curl -sf --retry 10 --retry-delay 1 --retry-all-errors http://localhost:3000/ | grep -q "Preflight"
+          code=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "content-type: application/json" -d '{"prompt":"a cat"}' http://localhost:3000/api/rewrite)
+          test "$code" = "503"   # no keys in CI, so the rewrite must say it is not set up
+      - if: failure()
+        run: docker logs preflight
