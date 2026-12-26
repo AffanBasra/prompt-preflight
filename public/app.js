@@ -1,11 +1,11 @@
-import { MODELS, RATIOS, FACTS_DATE, check, applyAll, cost, lookFor, modelById, quotedText, ratioValue, round, textPlace, verifyRewrite, wantedRatio, wordChanges } from "./engine.js";
+import { MODELS, RATIOS, RESOLUTIONS, FACTS_DATE, check, applyAll, cost, lookFor, modelById, quotedText, ratioValue, round, sizeCostsMore, textPlace, verifyRewrite, wantedRatio, wordChanges } from "./engine.js";
 
 const $ = (id) => document.getElementById(id);
 
 const EXAMPLES = [
-  { prompt: 'Instagram story for a coffee shop opening. The words "Grand Opening, Friday 6 PM" at the top, three cups on a wooden table, morning light.', settings: { model: "imagineart-2", ratio: "1:1", variations: 2, visibility: "public" } },
-  { prompt: 'YouTube thumbnail, a man looking shocked at a laptop at midnight, bright sunlight on his face, the words "I QUIT" in big letters.', settings: { model: "auto", ratio: "9:16", variations: 4, visibility: "public" } },
-  { prompt: "Product photo of an unreleased wireless speaker on dark stone, soft side light, water drops.", settings: { model: "nano-3", ratio: "4:5", variations: 2, visibility: "public" } },
+  { prompt: 'Instagram story for a coffee shop opening. The words "Grand Opening, Friday 6 PM" at the top, three cups on a wooden table, morning light.', settings: { model: "imagineart-2", ratio: "1:1", variations: 2, resolution: "Default", visibility: "public" } },
+  { prompt: 'YouTube thumbnail, a man looking shocked at a laptop at midnight, bright sunlight on his face, the words "I QUIT" in big letters.', settings: { model: "auto", ratio: "9:16", variations: 4, resolution: "Default", visibility: "public" } },
+  { prompt: "Product photo of an unreleased wireless speaker on dark stone, soft side light, water drops.", settings: { model: "nano-3", ratio: "4:5", variations: 2, resolution: "Default", visibility: "public" } },
 ];
 
 let settings = { ...EXAMPLES[0].settings };
@@ -20,6 +20,7 @@ const credits = (n) => `${n.toFixed(2)} credits`;
 
 MODELS.forEach((m) => $("model").append(el("option", { value: m.id, textContent: m.cost === null ? m.name : `${m.name}, ${m.cost.toFixed(2)}` })));
 RATIOS.forEach((r) => $("ratio").append(el("option", { value: r, textContent: r })));
+RESOLUTIONS.forEach((r) => $("resolution").append(el("option", { value: r, textContent: r })));
 $("facts-date").textContent = FACTS_DATE;
 
 function fit(ratio, w, h) {
@@ -57,7 +58,7 @@ function render() {
   resetCopy();
   const prompt = $("prompt").value;
   const list = check(prompt, settings);
-  for (const k of ["model", "ratio", "variations", "visibility"]) {
+  for (const k of ["model", "ratio", "resolution", "variations", "visibility"]) {
     $(k).value = String(settings[k]);
     $(k).classList.toggle("bad", list.some((f) => f.level === "stop" && f.fix && k in f.fix.set));
   }
@@ -66,9 +67,9 @@ function render() {
   $("verdict").textContent = !prompt.trim() ? "Write a prompt to start"
     : stops ? `${stops} ${stops === 1 ? "thing" : "things"} to fix first`
     : list.length ? "Good to go, with a note" : "Good to go";
-  const fixable = list.some((f) => f.fix);
-  $("fix-all").hidden = !fixable;
-  $("copy").hidden = fixable || stops > 0 || !prompt.trim(); // shown once nothing is left to fix
+  // With only notes left, each note keeps its own button and the prompt is ready to copy.
+  $("fix-all").hidden = !stops || !list.some((f) => f.fix);
+  $("copy").hidden = stops > 0 || !prompt.trim();
 
   $("findings").replaceChildren(...list.map((f) => {
     const li = el("li", { className: f.level === "stop" ? "stop" : "look-level" });
@@ -88,12 +89,12 @@ function render() {
   const m = modelById(settings.model);
   $("tries").setAttribute("aria-valuetext", `${tries} ${tries === 1 ? "try" : "tries"}`);
   $("tries-out").textContent = `${tries} ${tries === 1 ? "try" : "tries"}`;
-  $("bill-now").textContent = now === null ? "Not shown" : credits(now);
+  $("bill-now").textContent = now === null ? "Not shown" : `${sizeCostsMore(settings) ? "At least " : ""}${credits(now)}`;
   const fixed = applyAll(prompt, settings);
   const after = cost(fixed, tries);
   $("bill-note").textContent = now === null
     ? "Auto does not tell you the price before you generate."
-    : `${m.cost.toFixed(2)} a picture × ${settings.variations} × ${tries}.` + (after !== null && after !== now ? ` With the fixes: ${credits(round(after))}.` : "");
+    : `${m.cost.toFixed(2)} a picture × ${settings.variations} × ${tries}.` + (after !== null && after !== now ? ` With every suggestion: ${credits(round(after))}.` : "");
 
   const look = lookFor(prompt);
   $("look").hidden = !look.length;
@@ -124,7 +125,7 @@ $("prompt").oninput = () => {
   document.querySelectorAll("[data-example]").forEach((b) => b.setAttribute("aria-pressed", "false"));
   render();
 };
-for (const k of ["model", "ratio", "visibility"]) $(k).onchange = (e) => { settings = { ...settings, [k]: e.target.value }; render(); };
+for (const k of ["model", "ratio", "resolution", "visibility"]) $(k).onchange = (e) => { settings = { ...settings, [k]: e.target.value }; render(); };
 $("variations").onchange = (e) => { settings = { ...settings, variations: +e.target.value }; render(); };
 $("tries").oninput = render;
 $("fix-all").onclick = () => { settings = applyAll($("prompt").value, settings); render(); $("verdict").tabIndex = -1; $("verdict").focus({ preventScroll: true }); };

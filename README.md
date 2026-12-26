@@ -32,7 +32,8 @@ This is an independent demo. It is not made or approved by ImagineArt.
 | Words in the image | Exact words are needed, but the model is not the one recommended for text |
 | Clashes | "At midnight" and "bright sunlight" in one prompt |
 | Privacy | "Unreleased product" with visibility set to Public |
-| Price | Two images per run, or a model that hides its price |
+| Price | Two images per run, a higher resolution, or a model that hides its price |
+| Resolution | 4K is set, but the model does not list 4K |
 
 It also shows the likely cost if you need a few tries, and a short list of what to check when the image arrives.
 
@@ -97,7 +98,9 @@ docker run -p 3000:3000 --env-file .env preflight
 ## Limits
 
 - Image prompts only, in English, for nine of ImagineArt's models.
-- Prices are base credits from their [help center](https://docs.imagine.art/image-tools/image-credits), read on 26 December 2026. They will change.
+- Prices are starting prices: base credits from their [help center](https://docs.imagine.art/image-tools/image-credits), read on 26 December 2026. They do not say which quality that assumes. A higher resolution, a larger shape or the prompt enhancer can cost more.
+- The models, prices and shapes are copied by hand, so they go out of date when ImagineArt changes them.
+- Clashes, private words and the 12 word limit are my own rules, not ImagineArt's.
 - It only sees exact words in double quotes, and does not understand "no" or "without".
 - The rewrite check covers words, counts and shape. It does not judge whether the new prompt is better.
 - The request limit is light. Vercel can run several copies of the function and each keeps its own count, so more than six a minute can get through.
