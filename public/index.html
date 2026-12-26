@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: check the prompt before you spend the credit</title>
+<meta name="description" content="Preflight reads an image prompt against its settings and shows what is wrong before you pay for the image.">
+<meta name="theme-color" content="#161413">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23161413'/%3E%3Cpath d='M9 6h13l1 20H8z' fill='none' stroke='%23f0a63a' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#prompt">Skip to the prompt</a>
+<header class="top">
+  <span class="name">Preflight</span>
+  <nav aria-label="Page">
+    <a href="#why">Why it exists</a>
+    <a href="#limits">Limits</a>
+  </nav>
+</header>
+
+<main>
+  <div class="intro">
+    <h1>Check the prompt before you spend the credit.</h1>
+    <p>Preflight reads your image prompt against your settings and marks what does not match. Built around ImagineArt's image studio.</p>
+  </div>
+
+  <div class="bench">
+    <section class="write" aria-label="Prompt and settings">
+      <div class="field">
+        <div class="field-head">
+          <label for="prompt">Your prompt</label>
+          <div class="examples" role="group" aria-label="Example prompts">
+            <button type="button" data-example="0">Cafe story</button>
+            <button type="button" data-example="1">Thumbnail</button>
+            <button type="button" data-example="2">Secret launch</button>
+          </div>
+        </div>
+        <textarea id="prompt" rows="5" maxlength="1000" spellcheck="true" placeholder="Describe the image. Put exact words in double quotes."></textarea>
+      </div>
+
+      <div class="settings">
+        <div class="field">
+          <label for="model">Model</label>
+          <select id="model"></select>
+        </div>
+        <div class="field">
+          <label for="ratio">Shape</label>
+          <select id="ratio"></select>
+        </div>
+        <div class="field">
+          <label for="variations">Images per run</label>
+          <select id="variations"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+        </div>
+        <div class="field">
+          <label for="visibility">Visibility</label>
+          <select id="visibility"><option value="public">Public</option><option value="private">Private</option></select>
+        </div>
+      </div>
+
+      <div class="rewrite">
+        <button type="button" id="rewrite" class="second">Rewrite the prompt with AI</button>
+        <button type="button" id="undo" class="plain" hidden>Undo the rewrite</button>
+        <p id="rewrite-note" role="status"></p>
+      </div>
+    </section>
+
+    <section class="stage" aria-label="Shape preview">
+      <div class="table" id="table">
+        <div class="print" id="print"><p id="print-text"></p></div>
+        <svg id="pencil" aria-hidden="true"><path/><path/></svg>
+      </div>
+      <p class="caption" id="caption"></p>
+    </section>
+
+    <section class="report" aria-label="Report">
+      <div class="report-head">
+        <h2 id="verdict" aria-live="polite"></h2>
+        <button type="button" id="fix-all" class="main">Fix the settings</button>
+      </div>
+      <ul id="findings"></ul>
+      <div class="bill">
+        <div class="bill-line">
+          <span>Base cost</span>
+          <strong id="bill-now"></strong>
+        </div>
+        <label class="tries" for="tries">
+          <span>If it takes <output id="tries-out" for="tries">3</output></span>
+          <input id="tries" type="range" min="1" max="8" value="3">
+        </label>
+        <p id="bill-note"></p>
+      </div>
+      <div id="look" class="look">
+        <h3>When the image arrives, check that</h3>
+        <ul id="look-list"></ul>
+      </div>
+    </section>
+  </div>
+
+  <section class="why" id="why">
+    <div class="why-text">
+      <h2>In a test, the studio did not notice the prompt and settings disagree.</h2>
+      <p>On 26 December 2026, "9:16 poster" was typed into ImagineArt's image studio, signed out. The shape stayed on 1:1. No warning appeared before generating. With Auto selected, the button showed no price.</p>
+      <p>The settings are good, and the price is there if you pick a model and hover. But the check is left to you, on every image, with paid credits.</p>
+    </div>
+    <figure>
+      <div class="shot" tabindex="0" role="group" aria-label="Screenshot"><img src="evidence.png" width="1022" height="120" alt="ImagineArt's prompt bar with 9:16 poster typed, the setting still reading Auto / 1:1, and a tooltip saying Auto picks the best model for your prompt."></div>
+      <figcaption>ImagineArt image studio, signed out, 26 December 2026.</figcaption>
+    </figure>
+    <div class="quotes">
+      <p>One customer of 18 months <a href="https://www.trustpilot.com/review/www.imagine.art?page=3">reported on Trustpilot</a> that 16:9 kept going back to 9:16 between images, which costs credits. ImagineArt replied that the bug was passed to the product team.</p>
+      <p>On G2, <a href="https://www.g2.com/products/imagineart/reviews?qs=pros-and-cons">missed prompt details</a> is the most mentioned complaint, with 53 mentions across 412 reviews.</p>
+    </div>
+  </section>
+
+  <section class="how">
+    <h2>The AI does not get the last word.</h2>
+    <p>The checks are plain rules that run in your browser, so the same prompt always gets the same answer. AI is used for one thing: rewriting the prompt. Every rewrite is then checked. If it changes your quoted words, loses a count or switches the shape, it is thrown away and you keep your own prompt.</p>
+  </section>
+
+  <section class="limits" id="limits">
+    <h2>Limits</h2>
+    <ul>
+      <li>The test above was one prompt, signed out, and stopped before Generate. The prompt enhancer may correct some of this later.</li>
+      <li>It covers image prompts only. Video costs more, so it would be the next thing to build.</li>
+      <li>Prices are base credits per image from <a href="https://docs.imagine.art/image-tools/image-credits">ImagineArt's help center</a>, read on <span id="facts-date"></span>. High resolution and the prompt enhancer add more.</li>
+      <li>It reads English, and only sees exact words in double quotes. It does not understand "no" or "without", and can miss unusual counts.</li>
+      <li>It lists nine of their models, not all of them.</li>
+      <li>It cannot promise a good image. It catches mistakes you can see before you pay.</li>
+      <li>The next step is to measure it: how many people get an image they keep on the first try, with and without the check.</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <p>Built by <a href="https://affanbasra.github.io/">Affan Basra</a>. An independent demo, not made or approved by ImagineArt.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

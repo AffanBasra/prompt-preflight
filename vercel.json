@@ -1,0 +1,6 @@
+{
+  "framework": null,
+  "buildCommand": null,
+  "outputDirectory": "public",
+  "functions": { "api/rewrite.js": { "maxDuration": 20 } }
+}
