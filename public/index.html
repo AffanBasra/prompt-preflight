@@ -77,6 +77,7 @@
       <div class="report-head">
         <h2 id="verdict" aria-live="polite"></h2>
         <button type="button" id="fix-all" class="main">Fix the settings</button>
+        <button type="button" id="copy" class="main" hidden>Copy the prompt</button>
       </div>
       <ul id="findings"></ul>
       <div class="bill">
@@ -116,7 +117,7 @@
 
   <section class="how">
     <h2>The AI does not get the last word.</h2>
-    <p>The checks are plain rules that run in your browser, so the same prompt always gets the same answer. AI is used for one thing: rewriting the prompt. Every rewrite is then checked. If it changes your quoted words, loses a count or switches the shape, it is thrown away and you keep your own prompt.</p>
+    <p>The checks are plain rules that run in your browser, so the same prompt always gets the same answer. AI is used for one thing: rewriting the prompt. Every rewrite is then checked. If it changes your quoted words, loses a count or switches the shape, it is thrown away and you keep your own prompt. If it passes, you see the main words it added or left out, and you can undo it.</p>
   </section>
 
   <section class="limits" id="limits">

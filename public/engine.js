@@ -37,6 +37,13 @@ export const suggest = (ratio, needsText) => MODELS.find((m) => m.ratios?.includ
 const QUOTED = /(?<!\w)["“]([^"“”]{1,200})["”]/g;
 export const quotedText = (prompt) => [...prompt.matchAll(QUOTED)].map((m) => m[1].trim()).filter(Boolean);
 
+// Where the prompt puts its words: "Grand Opening" at the top. Null if it does not say, or has several.
+export function textPlace(prompt) {
+  if (quotedText(prompt).length !== 1) return null;
+  const said = prompt.match(/["”]\s+(?:text\s+)?(?:at|across|near|along)\s+(?:the\s+)?(top|bottom)\b(?!\s+of\b)/i); // not "at the top of a mountain"
+  return said ? said[1].toLowerCase() : null;
+}
+
 // A sign that says "midnight sale" is not a night scene, so most checks skip quoted words.
 const withoutQuotes = (prompt) => prompt.replace(QUOTED, " ");
 
@@ -77,10 +84,10 @@ export function counts(prompt) {
   const words = scene.match(/[a-z0-9:'-]+/g) ?? [];
   const found = [];
   words.forEach((word, i) => {
-    const n = NUMBERS[word] ?? (/^([2-9]|10)$/.test(word) ? Number(word) : 0);
+    const n = Object.hasOwn(NUMBERS, word) ? NUMBERS[word] : /^([2-9]|10)$/.test(word) ? Number(word) : 0;
     if (!n) return;
     for (const next of words.slice(i + 1, i + 6)) {
-      if (STOP_WORDS.includes(next) || next in NUMBERS) return;
+      if (STOP_WORDS.includes(next) || Object.hasOwn(NUMBERS, next)) return;
       if (isPlural(next)) { found.push({ n, thing: next }); return; }
     }
   });
@@ -162,6 +169,17 @@ export function lookFor(prompt) {
   const want = wantedRatio(prompt);
   if (want) list.push(`The image is ${want.ratio}`);
   return list;
+}
+
+// Which main words did the rewrite add or leave out? Shown to the person, who can undo it.
+const SMALL_WORDS = [...STOP_WORDS, "and", "is", "by", "from", "his", "her", "its", "text", "words"];
+export function wordChanges(before, after) {
+  const words = (s) => [...new Set((s.normalize("NFC").toLowerCase().replace(/[‘’]/g, "'").match(/[\p{L}\p{M}\p{N}:/.'%-]+/gu) ?? [])
+    .map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}%]+$/gu, ""))
+    .map((w) => String(Object.hasOwn(NUMBERS, w) ? NUMBERS[w] : w)) // "three" and "3" are the same word here
+    .filter((w) => w && !SMALL_WORDS.includes(w)))];
+  const a = words(before), b = words(after);
+  return { added: b.filter((w) => !a.includes(w)), dropped: a.filter((w) => !b.includes(w)) };
 }
 
 // The AI rewrite is never trusted on its own. Words, counts and shape must survive it.

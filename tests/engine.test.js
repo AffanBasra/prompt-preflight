@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { check, cost, applyAll, wantedRatio, quotedText, counts, verifyRewrite, MODELS, suggest, RATIOS } from "../public/engine.js";
+import { check, cost, applyAll, wantedRatio, quotedText, counts, verifyRewrite, MODELS, suggest, RATIOS, textPlace, wordChanges } from "../public/engine.js";
 
 const base = { model: "auto", ratio: "1:1", variations: 2, visibility: "public" };
 const ids = (p, s = base) => check(p, s).map((f) => f.id);
@@ -77,4 +77,16 @@ test("bad rewrites are thrown away", () => {
     ['"Grand Opening"', '"Grand Openning"'], ["a cat", 'a cat, "MEOW"'], ["9:16 poster", "a tall poster"], ["9:16 poster", "16:9 poster"], ["a cup", "a cup, 9:16"],
     ["a cat", ""], ["a cat", undefined], ["a cat", "a".repeat(1001)],
   ]) assert.ok(verifyRewrite(a, b).length, `${a} -> ${b}`);
+});
+test("words are placed where the prompt says", () => {
+  assert.equal(textPlace('The words "Grand Opening" at the top, three cups'), "top");
+  assert.equal(textPlace('cups, text "SALE" at bottom'), "bottom");
+  for (const p of ['a "SALE" sign', '"SALE" on top of a car', "a cat at the top", '"SALE" at the top of a mountain', '"A" at the top and "B" at the bottom']) assert.equal(textPlace(p), null, p);
+});
+test("a rewrite shows what it added and left out", () => {
+  assert.deepEqual(wordChanges("a cat", "A cat, cosy room, soft light."), { added: ["cosy", "room", "soft", "light"], dropped: [] });
+  assert.deepEqual(wordChanges("three cups, f/1.8, 9:16", "9:16, 3 cups at f/1.8"), { added: [], dropped: [] });
+  for (const [a, b] of [["a man's hat", "A man’s hat"], ["کِتاب", "کِتاب"], ["हिन्दी", "हिन्दी"]]) assert.deepEqual(wordChanges(a, b), { added: [], dropped: [] }, a);
+  assert.deepEqual(wordChanges("a", "constructor").added, ["constructor"]);
+  assert.deepEqual(wordChanges("coffee shop with cups", "Cups"), { added: [], dropped: ["coffee", "shop"] });
 });

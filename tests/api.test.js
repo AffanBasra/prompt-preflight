@@ -63,3 +63,10 @@ test("keys never reach the log", async (t) => {
   assert.equal(res.code, 502);
   assert.ok(!JSON.stringify([log.mock.calls.map((c) => c.arguments), res.body]).includes("test-a"));
 });
+test("a rejected rewrite logs the reason, not the visitor's words", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
+  await run(p, ["cups", good]);
+  const said = log.mock.calls.map((c) => c.arguments.join(" ")).join();
+  assert.match(said, /Gemini rejected: It changed or dropped the words; It lost/);
+  assert.ok(!said.includes("Grand") && !said.includes("cups"));
+});

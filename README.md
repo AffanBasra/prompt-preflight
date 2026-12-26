@@ -54,7 +54,7 @@ flowchart LR
 Two choices worth explaining:
 
 1. **The checks are rules, not AI.** The same prompt always gets the same answer. They are free, instant and work offline.
-2. **The AI rewrite is checked.** If it changes your quoted words, loses a count like "three cups", or switches the shape, it is thrown away.
+2. **The AI rewrite is checked.** If it changes your quoted words, loses a count like "three cups", or switches the shape, it is thrown away. If it passes, the page lists the main words it added or left out, and one click undoes it.
 
 ## Run it
 
@@ -80,6 +80,7 @@ docker run -p 3000:3000 --env-file .env preflight
 1. Import the repo on [Vercel](https://vercel.com/new). Keep the default settings.
 2. Add `GEMINI_API_KEY` and `GROQ_API_KEY` under Environment Variables.
 3. Deploy.
+4. To count visits, open Analytics in the Vercel project, turn it on and deploy again. It counts page views only, never prompts. It is off everywhere except `vercel.app`.
 
 ## Where things are
 
@@ -99,5 +100,5 @@ docker run -p 3000:3000 --env-file .env preflight
 - Prices are base credits from their [help center](https://docs.imagine.art/image-tools/image-credits), read on 26 December 2026. They will change.
 - It only sees exact words in double quotes, and does not understand "no" or "without".
 - The rewrite check covers words, counts and shape. It does not judge whether the new prompt is better.
-- The request limit is light. It slows abuse but does not stop it.
+- The request limit is light. Vercel can run several copies of the function and each keeps its own count, so more than six a minute can get through.
 - It has not been tested with real users yet. The number to measure is how many people keep the first image they generate, with and without the check.
