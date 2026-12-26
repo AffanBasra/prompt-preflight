@@ -1,0 +1,80 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { check, cost, applyAll, wantedRatio, quotedText, counts, verifyRewrite, MODELS, suggest, RATIOS } from "../public/engine.js";
+
+const base = { model: "auto", ratio: "1:1", variations: 2, visibility: "public" };
+const ids = (p, s = base) => check(p, s).map((f) => f.id);
+
+test("the case seen live on ImagineArt: 9:16 typed, 1:1 set", () => {
+  assert.ok(ids("9:16 poster").includes("ratio"));
+  assert.ok(!ids("9:16 poster", { ...base, ratio: "9:16" }).includes("ratio"));
+});
+test("a clock time is not a shape", () => {
+  assert.equal(wantedRatio("Open at 4:5 pm"), null);
+  assert.equal(wantedRatio("Doors at 6:30"), null);
+});
+test("a portrait photo is not a vertical format", () => assert.equal(wantedRatio("portrait of a woman"), null));
+test("formats imply a shape", () => {
+  assert.equal(wantedRatio("Instagram story for a cafe").ratio, "9:16");
+  assert.equal(wantedRatio("YouTube thumbnail about cars").ratio, "16:9");
+});
+test("exact words need a text model", () => {
+  const p = 'poster with "Grand Opening"';
+  assert.ok(ids(p, { ...base, model: "imagineart-2" }).includes("text-model"));
+  assert.ok(!ids(p, { ...base, model: "gpt-25-sunburst" }).includes("text-model"));
+});
+test("curly and straight quotes both work", () => assert.deepEqual(quotedText('a "One" and “Two”'), ["One", "Two"]));
+test("counts ignore numbers inside quoted words", () => {
+  assert.deepEqual(counts('three cups, sign says "two eggs"').map((c) => c.n), [3]);
+});
+test("cost multiplies by images and tries", () => {
+  assert.equal(cost({ ...base, model: "imagineart-2" }, 3), 1.5);
+  assert.equal(cost(base, 3), null);
+});
+test("private work is flagged only when public", () => {
+  assert.ok(ids("unreleased phone").includes("private"));
+  assert.ok(!ids("unreleased phone", { ...base, visibility: "private" }).includes("private"));
+});
+test("apply all leaves nothing fixable, for every model and shape", () => {
+  for (const p of ["a cat", 'Instagram story, unreleased, "Hello"', '5:4 "hello"', '21:9 "hello"', "9x16 poster"]) {
+    for (const m of MODELS) for (const ratio of RATIOS) {
+      const s = applyAll(p, { model: m.id, ratio, variations: 4, visibility: "public" });
+      assert.deepEqual(check(p, s).filter((f) => f.fix), [], `${p} ${m.id} ${ratio}`);
+      assert.equal(s.variations, 1);
+    }
+  }
+});
+test("a suggested model lists the shape and handles words", () => {
+  assert.equal(suggest("5:4", true), undefined);
+  for (const r of RATIOS) assert.ok(suggest(r, false).ratios.includes(r));
+});
+test("shapes written other ways", () => {
+  for (const p of ["9x16 poster", "1080x1920 story", "story for instagram", "snapchat story", "iphone wallpaper"]) assert.equal(wantedRatio(p)?.ratio, "9:16", p);
+  assert.equal(wantedRatio("thumbnail for my video").ratio, "16:9");
+  assert.equal(wantedRatio("not 9:16, use 4:5").ratio, "4:5");
+});
+test("things that are not shapes", () => {
+  for (const p of ["meet at 4:3 a.m.", "a film reel on a table", 'poster saying "9:16"', "a 2x3 grid of photos", "a 4x4 truck in the desert", "hands at 10:10", "Doors open 12:15"]) assert.equal(wantedRatio(p), null, p);
+});
+test("no false alarms", () => {
+  for (const p of ["a secret garden", "a secret agent", '"midnight sale" in bright sunlight']) {
+    assert.deepEqual(ids(p, { model: "gpt-25-sunburst", ratio: "1:1", variations: 1, visibility: "public" }), [], p);
+  }
+  assert.deepEqual(quotedText('a 6" ruler and a 12" pizza'), []);
+});
+test("empty prompt has no findings", () => assert.deepEqual(check("  ", base), []));
+test("good rewrites are kept", () => {
+  for (const [a, b] of [
+    ["three cups", "Three steaming glass cups on oak"], ["three cups", "3 cups"], ["three cups", "three white, steaming ceramic cups"],
+    ["two glass bottles", "two bottles made of glass"], ["two dogs", "two gorgeous dogs"], ["two men wearing hats", "two bearded men wearing hats"],
+    ["a man, 85mm f/1.8 lens", "a man, 85mm lens at f/1.8, soft bokeh"], ["three cats", "three black and white cats"], ["three trees", "three Christmas trees"],
+    ["Instagram story, 6 PM crowds", "Instagram story of evening crowds, 6 PM"],
+  ]) assert.deepEqual(verifyRewrite(a, b), [], `${a} -> ${b}`);
+});
+test("bad rewrites are thrown away", () => {
+  for (const [a, b] of [
+    ["three people", "five people"], ["two men", "three women"], ["3 cups", "seven cups"], ["two cats", "two dogs chasing cats"], ["three cups", "some cups"],
+    ['"Grand Opening"', '"Grand Openning"'], ["a cat", 'a cat, "MEOW"'], ["9:16 poster", "a tall poster"], ["9:16 poster", "16:9 poster"], ["a cup", "a cup, 9:16"],
+    ["a cat", ""], ["a cat", undefined], ["a cat", "a".repeat(1001)],
+  ]) assert.ok(verifyRewrite(a, b).length, `${a} -> ${b}`);
+});

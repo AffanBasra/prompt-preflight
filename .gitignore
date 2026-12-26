@@ -1,0 +1,15 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# tools
+node_modules/
+.vercel/
+*.log
+
+# editors and systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
