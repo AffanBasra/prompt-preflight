@@ -10,21 +10,23 @@ const R = {
   five: ["1:1", "4:3", "3:4", "9:16", "16:9"],
 };
 
-// cost = base credits for one image at default settings
+// cost = base credits for one image. Their page does not say which quality that assumes.
+// sizes = the resolutions their page lists. Empty means the model has no resolution setting.
 export const MODELS = [
-  { id: "auto", name: "Auto", cost: null, text: null, ratios: null },
-  { id: "imagineart-2", name: "ImagineArt 2.0", cost: 0.25, text: false, ratios: ["1:1", "9:16", "16:9", "3:2", "2:3", "4:3", "3:4", "21:9", "4:5", "5:4"] },
-  { id: "gpt-25-sunburst", name: "GPT Image 2.5 Sunburst", cost: 0.06, text: true, ratios: R.gpt },
-  { id: "gpt-26-flare", name: "GPT Image 2.6 Flare", cost: 0.06, text: true, ratios: R.gpt },
-  { id: "ideogram-4", name: "Ideogram v4", cost: 0.36, text: true, ratios: R.five },
-  { id: "nano-3", name: "Nano Banana 3", cost: 0.32, text: false, ratios: ["1:1", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "9:16", "16:9", "21:9"] },
-  { id: "nano-21", name: "Nano Banana 2.1", cost: 0.27, text: false, ratios: ["1:1", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "9:16", "16:9"] },
-  { id: "mj-7", name: "Midjourney V7", cost: 0.6, text: false, ratios: ["1:1", "4:3", "3:4", "2:3", "3:2", "9:16", "16:9", "21:9"] },
-  { id: "krea-3", name: "Krea 3", cost: 0.15, text: false, ratios: R.five },
-  { id: "z-turbo", name: "Z Image Turbo", cost: 0.05, text: false, ratios: ["1:1", "4:3", "3:4", "2:3", "3:2", "9:16", "16:9"] },
+  { id: "auto", name: "Auto", cost: null, text: null, sizes: ["1K", "2K", "4K"], ratios: null },
+  { id: "imagineart-2", name: "ImagineArt 2.0", cost: 0.25, text: false, sizes: ["2K"], ratios: ["1:1", "9:16", "16:9", "3:2", "2:3", "4:3", "3:4", "21:9", "4:5", "5:4"] },
+  { id: "gpt-25-sunburst", name: "GPT Image 2.5 Sunburst", cost: 0.06, text: true, sizes: ["1K", "2K", "4K"], ratios: R.gpt },
+  { id: "gpt-26-flare", name: "GPT Image 2.6 Flare", cost: 0.06, text: true, sizes: ["1K", "2K", "4K"], ratios: R.gpt },
+  { id: "ideogram-4", name: "Ideogram v4", cost: 0.36, text: true, sizes: [], ratios: R.five },
+  { id: "nano-3", name: "Nano Banana 3", cost: 0.32, text: false, sizes: ["1K", "2K", "4K", "8K"], ratios: ["1:1", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "9:16", "16:9", "21:9"] },
+  { id: "nano-21", name: "Nano Banana 2.1", cost: 0.27, text: false, sizes: ["1K", "2K", "4K"], ratios: ["1:1", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "9:16", "16:9"] },
+  { id: "mj-7", name: "Midjourney V7", cost: 0.6, text: false, sizes: [], ratios: ["1:1", "4:3", "3:4", "2:3", "3:2", "9:16", "16:9", "21:9"] },
+  { id: "krea-3", name: "Krea 3", cost: 0.15, text: false, sizes: ["1K", "2K"], ratios: R.five },
+  { id: "z-turbo", name: "Z Image Turbo", cost: 0.05, text: false, sizes: [], ratios: ["1:1", "4:3", "3:4", "2:3", "3:2", "9:16", "16:9"] },
 ];
 
 export const RATIOS = ["9:16", "2:3", "3:4", "4:5", "1:1", "5:4", "4:3", "3:2", "16:9", "21:9"];
+export const RESOLUTIONS = ["Default", "1K", "2K", "4K", "8K"];
 export const modelById = (id) => MODELS.find((m) => m.id === id) ?? MODELS[0];
 export const MAX_PROMPT = 1000;
 export const ratioValue = (r) => { const [w, h] = r.split(":").map(Number); return w / h; };
@@ -36,6 +38,13 @@ export const suggest = (ratio, needsText) => MODELS.find((m) => m.ratios?.includ
 // The (?<!\w) skips inch marks, as in: a 6" ruler.
 const QUOTED = /(?<!\w)["“]([^"“”]{1,200})["”]/g;
 export const quotedText = (prompt) => [...prompt.matchAll(QUOTED)].map((m) => m[1].trim()).filter(Boolean);
+
+// Where the prompt puts its words: "Grand Opening" at the top. Null if it does not say, or has several.
+export function textPlace(prompt) {
+  if (quotedText(prompt).length !== 1) return null;
+  const said = prompt.match(/["”]\s+(?:text\s+)?(?:at|across|near|along)\s+(?:the\s+)?(top|bottom)\b(?!\s+of\b)/i); // not "at the top of a mountain"
+  return said ? said[1].toLowerCase() : null;
+}
 
 // A sign that says "midnight sale" is not a night scene, so most checks skip quoted words.
 const withoutQuotes = (prompt) => prompt.replace(QUOTED, " ");
@@ -77,10 +86,10 @@ export function counts(prompt) {
   const words = scene.match(/[a-z0-9:'-]+/g) ?? [];
   const found = [];
   words.forEach((word, i) => {
-    const n = NUMBERS[word] ?? (/^([2-9]|10)$/.test(word) ? Number(word) : 0);
+    const n = Object.hasOwn(NUMBERS, word) ? NUMBERS[word] : /^([2-9]|10)$/.test(word) ? Number(word) : 0;
     if (!n) return;
     for (const next of words.slice(i + 1, i + 6)) {
-      if (STOP_WORDS.includes(next) || next in NUMBERS) return;
+      if (STOP_WORDS.includes(next) || Object.hasOwn(NUMBERS, next)) return;
       if (isPlural(next)) { found.push({ n, thing: next }); return; }
     }
   });
@@ -97,6 +106,13 @@ const CLASHES = [
 const PRIVATE = /\b(unreleased|confidential|not announced|unannounced|before launch|top secret|secret (launch|product|project)|internal only)\b/i;
 
 export const round = (n) => Math.round(n * 100) / 100;
+
+// ImagineArt says 2K and 4K cost more than 1K, but not how much, and that higher sizes can cost more.
+// So this is true only when the model lists both the chosen size and 1K.
+export const sizeCostsMore = ({ model, resolution }) => {
+  const { sizes } = modelById(model);
+  return ["2K", "4K", "8K"].includes(resolution) && sizes.includes(resolution) && sizes.includes("1K");
+};
 
 export function cost(settings, tries = 1) {
   const m = modelById(settings.model);
@@ -125,13 +141,19 @@ export function check(prompt, settings) {
     out.push({ id: "text-model", level: "stop", title: `${m.name} is not the pick for words`, body: "Your image must show exact words. ImagineArt's own guide suggests other models for text and posters." + (pick ? "" : ` None of the ones here list ${settings.ratio}, so try another shape.`), fix: usePick });
   }
   for (const [a, b, x, y] of CLASHES) {
-    if (a.test(scene) && b.test(scene)) out.push({ id: `clash-${x}`, level: "look", title: `${x[0].toUpperCase()}${x.slice(1)} or ${y}?`, body: "Your prompt mentions both. If you did not mean to, keep one.", fix: null });
+    if (a.test(scene) && b.test(scene)) out.push({ id: `clash-${x}`, level: "look", title: `${x[0].toUpperCase()}${x.slice(1)} or ${y}?`, body: "Your prompt mentions both. If you did not mean to, keep one. This is our own rule, not ImagineArt's.", fix: null });
   }
   if (PRIVATE.test(scene) && settings.visibility === "public") {
-    out.push({ id: "private", level: "stop", title: "This would be public", body: "Your prompt sounds private, and visibility is set to Public. Private images need a paid plan.", fix: { label: "Set to Private", set: { visibility: "private" } } });
+    out.push({ id: "private", level: "stop", title: "This would be public", body: "Your prompt sounds private, and visibility is set to Public. Private images need a paid plan. Spotting private words is our own rule.", fix: { label: "Set to Private", set: { visibility: "private" } } });
   }
   if (settings.model === "auto") {
     out.push({ id: "auto-cost", level: "look", title: "Auto hides the cost", body: "With Auto on, the Generate button names no price. Pick a model to see it first.", fix: usePick });
+  }
+  const size = settings.resolution ?? "Default";
+  if (size !== "Default" && !m.sizes.includes(size)) {
+    out.push({ id: "size-unsupported", level: "stop", title: `${m.name} does not list ${size}`, body: m.sizes.length ? `ImagineArt's model page lists ${m.sizes.join(", ")} for it.` : "ImagineArt's model page lists no resolution setting for it.", fix: { label: "Set Default", set: { resolution: "Default" } } });
+  } else if (sizeCostsMore(settings)) {
+    out.push({ id: "size-cost", level: "look", title: size === "8K" ? "8K can cost more than 1K" : `${size} costs more than 1K`, body: "ImagineArt does not list how much more. Test at 1K first, then raise it.", fix: { label: "Set 1K", set: { resolution: "1K" } } });
   }
   if (settings.variations > 1) {
     out.push({ id: "variations", level: "look", title: `You pay for ${settings.variations} images each time`, body: "Use 1 while you are still testing the prompt. Raise it once the prompt works.", fix: { label: "Set 1 image", set: { variations: 1 } } });
@@ -162,6 +184,17 @@ export function lookFor(prompt) {
   const want = wantedRatio(prompt);
   if (want) list.push(`The image is ${want.ratio}`);
   return list;
+}
+
+// Which main words did the rewrite add or leave out? Shown to the person, who can undo it.
+const SMALL_WORDS = [...STOP_WORDS, "and", "is", "by", "from", "his", "her", "its", "text", "words"];
+export function wordChanges(before, after) {
+  const words = (s) => [...new Set((s.normalize("NFC").toLowerCase().replace(/[‘’]/g, "'").match(/[\p{L}\p{M}\p{N}:/.'%-]+/gu) ?? [])
+    .map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}%]+$/gu, ""))
+    .map((w) => String(Object.hasOwn(NUMBERS, w) ? NUMBERS[w] : w)) // "three" and "3" are the same word here
+    .filter((w) => w && !SMALL_WORDS.includes(w)))];
+  const a = words(before), b = words(after);
+  return { added: b.filter((w) => !a.includes(w)), dropped: a.filter((w) => !b.includes(w)) };
 }
 
 // The AI rewrite is never trusted on its own. Words, counts and shape must survive it.

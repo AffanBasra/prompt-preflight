@@ -1,11 +1,11 @@
-import { MODELS, RATIOS, FACTS_DATE, check, applyAll, cost, lookFor, modelById, quotedText, ratioValue, round, verifyRewrite, wantedRatio } from "./engine.js";
+import { MODELS, RATIOS, RESOLUTIONS, FACTS_DATE, check, applyAll, cost, lookFor, modelById, quotedText, ratioValue, round, sizeCostsMore, textPlace, verifyRewrite, wantedRatio, wordChanges } from "./engine.js";
 
 const $ = (id) => document.getElementById(id);
 
 const EXAMPLES = [
-  { prompt: 'Instagram story for a coffee shop opening. The words "Grand Opening, Friday 6 PM" at the top, three cups on a wooden table, morning light.', settings: { model: "imagineart-2", ratio: "1:1", variations: 2, visibility: "public" } },
-  { prompt: 'YouTube thumbnail, a man looking shocked at a laptop at midnight, bright sunlight on his face, the words "I QUIT" in big letters.', settings: { model: "auto", ratio: "9:16", variations: 4, visibility: "public" } },
-  { prompt: "Product photo of an unreleased wireless speaker on dark stone, soft side light, water drops.", settings: { model: "nano-3", ratio: "4:5", variations: 2, visibility: "public" } },
+  { prompt: 'Instagram story for a coffee shop opening. The words "Grand Opening, Friday 6 PM" at the top, three cups on a wooden table, morning light.', settings: { model: "imagineart-2", ratio: "1:1", variations: 2, resolution: "Default", visibility: "public" } },
+  { prompt: 'YouTube thumbnail, a man looking shocked at a laptop at midnight, bright sunlight on his face, the words "I QUIT" in big letters.', settings: { model: "auto", ratio: "9:16", variations: 4, resolution: "Default", visibility: "public" } },
+  { prompt: "Product photo of an unreleased wireless speaker on dark stone, soft side light, water drops.", settings: { model: "nano-3", ratio: "4:5", variations: 2, resolution: "Default", visibility: "public" } },
 ];
 
 let settings = { ...EXAMPLES[0].settings };
@@ -20,6 +20,7 @@ const credits = (n) => `${n.toFixed(2)} credits`;
 
 MODELS.forEach((m) => $("model").append(el("option", { value: m.id, textContent: m.cost === null ? m.name : `${m.name}, ${m.cost.toFixed(2)}` })));
 RATIOS.forEach((r) => $("ratio").append(el("option", { value: r, textContent: r })));
+RESOLUTIONS.forEach((r) => $("resolution").append(el("option", { value: r, textContent: r })));
 $("facts-date").textContent = FACTS_DATE;
 
 function fit(ratio, w, h) {
@@ -43,6 +44,7 @@ function drawStage(prompt) {
   const text = quotedText(prompt).join(" ");
   $("print-text").textContent = text;
   $("print-text").style.fontSize = `${Math.max(13, Math.min(40, set.width / 8, 640 / Math.max(text.length, 1)))}px`;
+  p.style.alignItems = { top: "start", bottom: "end" }[textPlace(prompt)] ?? "center";
   const off = want && want.ratio !== settings.ratio;
   const [a, b] = $("pencil").children;
   a.setAttribute("d", off ? pencil(place(want.ratio), 2) : "");
@@ -53,9 +55,10 @@ function drawStage(prompt) {
 }
 
 function render() {
+  resetCopy();
   const prompt = $("prompt").value;
   const list = check(prompt, settings);
-  for (const k of ["model", "ratio", "variations", "visibility"]) {
+  for (const k of ["model", "ratio", "resolution", "variations", "visibility"]) {
     $(k).value = String(settings[k]);
     $(k).classList.toggle("bad", list.some((f) => f.level === "stop" && f.fix && k in f.fix.set));
   }
@@ -64,7 +67,9 @@ function render() {
   $("verdict").textContent = !prompt.trim() ? "Write a prompt to start"
     : stops ? `${stops} ${stops === 1 ? "thing" : "things"} to fix first`
     : list.length ? "Good to go, with a note" : "Good to go";
-  $("fix-all").hidden = !list.some((f) => f.fix);
+  // With only notes left, each note keeps its own button and the prompt is ready to copy.
+  $("fix-all").hidden = !stops || !list.some((f) => f.fix);
+  $("copy").hidden = stops > 0 || !prompt.trim();
 
   $("findings").replaceChildren(...list.map((f) => {
     const li = el("li", { className: f.level === "stop" ? "stop" : "look-level" });
@@ -84,17 +89,24 @@ function render() {
   const m = modelById(settings.model);
   $("tries").setAttribute("aria-valuetext", `${tries} ${tries === 1 ? "try" : "tries"}`);
   $("tries-out").textContent = `${tries} ${tries === 1 ? "try" : "tries"}`;
-  $("bill-now").textContent = now === null ? "Not shown" : credits(now);
+  $("bill-now").textContent = now === null ? "Not shown" : `${sizeCostsMore(settings) ? "At least " : ""}${credits(now)}`;
   const fixed = applyAll(prompt, settings);
   const after = cost(fixed, tries);
   $("bill-note").textContent = now === null
     ? "Auto does not tell you the price before you generate."
-    : `${m.cost.toFixed(2)} a picture × ${settings.variations} × ${tries}.` + (after !== null && after !== now ? ` With the fixes: ${credits(round(after))}.` : "");
+    : `${m.cost.toFixed(2)} a picture × ${settings.variations} × ${tries}.` + (after !== null && after !== now ? ` With every suggestion: ${credits(round(after))}.` : "");
 
   const look = lookFor(prompt);
   $("look").hidden = !look.length;
   $("look-list").replaceChildren(...look.map((t) => el("li", { textContent: t })));
   drawStage(prompt);
+}
+
+// "Added: cosy, light. Left out: shop."
+function describeChanges(from, to) {
+  const { added, dropped } = wordChanges(from, to);
+  const line = (label, words) => (words.length ? ` ${label}: ${words.slice(0, 12).join(", ")}${words.length > 12 ? ` and ${words.length - 12} more` : ""}.` : "");
+  return line("Added", added) + line("Left out", dropped) || " No main words added or left out.";
 }
 
 function note(text, bad = false) { $("rewrite-note").textContent = text; $("rewrite-note").className = bad ? "bad" : ""; }
@@ -113,10 +125,24 @@ $("prompt").oninput = () => {
   document.querySelectorAll("[data-example]").forEach((b) => b.setAttribute("aria-pressed", "false"));
   render();
 };
-for (const k of ["model", "ratio", "visibility"]) $(k).onchange = (e) => { settings = { ...settings, [k]: e.target.value }; render(); };
+for (const k of ["model", "ratio", "resolution", "visibility"]) $(k).onchange = (e) => { settings = { ...settings, [k]: e.target.value }; render(); };
 $("variations").onchange = (e) => { settings = { ...settings, variations: +e.target.value }; render(); };
 $("tries").oninput = render;
 $("fix-all").onclick = () => { settings = applyAll($("prompt").value, settings); render(); $("verdict").tabIndex = -1; $("verdict").focus({ preventScroll: true }); };
+let copyTimer;
+function resetCopy() { clearTimeout(copyTimer); $("copy").textContent = "Copy the prompt"; }
+$("copy").onclick = async (e) => {
+  if (e.detail > 1) return; // the second half of a double click on "Fix the settings"
+  resetCopy();
+  try {
+    await navigator.clipboard.writeText($("prompt").value.trim());
+    $("copy").textContent = "Copied";
+  } catch { // the browser said no, so select it for a manual copy
+    $("prompt").select();
+    $("copy").textContent = "Press Ctrl+C";
+  }
+  copyTimer = setTimeout(resetCopy, 2000);
+};
 $("undo").onclick = () => { $("prompt").value = before; before = null; $("undo").hidden = true; note("Your own prompt is back."); render(); $("prompt").focus(); };
 
 $("rewrite").onclick = async () => {
@@ -134,7 +160,7 @@ $("rewrite").onclick = async () => {
     before = start;
     $("prompt").value = data.prompt;
     $("undo").hidden = false;
-    note(`Rewritten by ${data.by}. Your exact words, counts and shape were checked and kept.`);
+    note(`Rewritten by ${data.by}. Quoted words, counts and shape are kept.${describeChanges(start, data.prompt)}`);
     render();
   } catch {
     note("The AI rewrite could not be reached. The checks still work.", true);
@@ -142,6 +168,12 @@ $("rewrite").onclick = async () => {
     b.disabled = false; b.textContent = "Rewrite the prompt with AI"; $("prompt").readOnly = false;
   }
 };
+
+// Page view counts. Vercel serves this script itself, so there is nothing to load anywhere else.
+if (location.hostname.endsWith(".vercel.app")) {
+  window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  document.head.append(el("script", { src: "/_vercel/insights/script.js", defer: true }));
+}
 
 new ResizeObserver(() => drawStage($("prompt").value)).observe($("table"));
 load(0);
