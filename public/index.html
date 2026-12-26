@@ -99,13 +99,14 @@
 
   <section class="why" id="why">
     <div class="why-text">
-      <h2>In a test, the studio did not notice the prompt and settings disagree.</h2>
-      <p>On 26 December 2026, "9:16 poster" was typed into ImagineArt's image studio, signed out. The shape stayed on 1:1. No warning appeared before generating. With Auto selected, the button showed no price.</p>
-      <p>The settings are good, and the price is there if you pick a model and hover. But the check is left to you, on every image, with paid credits.</p>
+      <h2>I asked for one 9:16 poster. I got two squares, one with a spelling mistake.</h2>
+      <p>On 26 December 2026 I typed this into ImagineArt's image studio and left every setting alone: <q>9:16 poster for a coffee shop, with the words "Grand Opening, Friday 6 PM" at the top and three cups on a wooden table</q>.</p>
+      <p>The shape stayed on 1:1 and nothing warned me. Two images is the default, so it spent 0.51 credits on two. Neither has the shape I asked for, and one says "Gramd Opening". Both got the three cups right.</p>
+      <p>Preflight flags the shape and the second image before you pay, and reminds you to check the spelling.</p>
     </div>
     <figure>
-      <div class="shot" tabindex="0" role="group" aria-label="Screenshot"><img src="evidence.png" width="1022" height="120" alt="ImagineArt's prompt bar with 9:16 poster typed, the setting still reading Auto / 1:1, and a tooltip saying Auto picks the best model for your prompt."></div>
-      <figcaption>ImagineArt image studio, signed out, 26 December 2026.</figcaption>
+      <img src="evidence.jpg" width="1080" height="536" alt="Two square images of three coffee cups on a wooden table. The left one reads Grand Opening, Friday 6 PM. The right one reads Gramd Opening, Friday 6 PM.">
+      <figcaption>Both results as ImagineArt showed them, with Auto selected.</figcaption>
     </figure>
     <div class="quotes">
       <p>One customer of 18 months <a href="https://www.trustpilot.com/review/www.imagine.art?page=3">reported on Trustpilot</a> that 16:9 kept going back to 9:16 between images, which costs credits. ImagineArt replied that the bug was passed to the product team.</p>
@@ -121,7 +122,7 @@
   <section class="limits" id="limits">
     <h2>Limits</h2>
     <ul>
-      <li>The test above was one prompt, signed out, and stopped before Generate. The prompt enhancer may correct some of this later.</li>
+      <li>The test above is one prompt on one day. It shows the problem is real, not how often it happens.</li>
       <li>It covers image prompts only. Video costs more, so it would be the next thing to build.</li>
       <li>Prices are base credits per image from <a href="https://docs.imagine.art/image-tools/image-credits">ImagineArt's help center</a>, read on <span id="facts-date"></span>. High resolution and the prompt enhancer add more.</li>
       <li>It reads English, and only sees exact words in double quotes. It does not understand "no" or "without", and can miss unusual counts.</li>

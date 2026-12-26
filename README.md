@@ -10,11 +10,17 @@ Preflight reads the prompt against the settings and shows what does not match, w
 
 ## Why I built it
 
-AI image tools charge for each image, so a small mistake in the settings costs money. I looked at one tool closely, [ImagineArt](https://www.imagine.art/image):
+AI image tools charge for each image, so a small mistake in the settings costs money. I tested one tool, [ImagineArt](https://www.imagine.art/image), on 26 December 2026.
 
-- On 26 December 2026, "9:16 poster" was typed into its image studio, signed out. The shape stayed on 1:1 and no warning appeared before generating.
-- With the Auto model selected, the Generate button did not show a price.
-- On [G2](https://www.g2.com/products/imagineart/reviews?qs=pros-and-cons), missed prompt details is the most mentioned complaint: 53 mentions across 412 reviews.
+I typed *9:16 poster for a coffee shop, with the words "Grand Opening, Friday 6 PM" at the top and three cups on a wooden table*, and left every setting alone.
+
+![Two square images. One reads Grand Opening, the other reads Gramd Opening](public/evidence.jpg)
+
+- The shape stayed on 1:1, with no warning. Both images came out square.
+- Two images is the default, so it spent 0.51 credits on two.
+- One of them says "Gramd Opening".
+
+It is one test, so it shows the problem is real, not how often it happens. On [G2](https://www.g2.com/products/imagineart/reviews?qs=pros-and-cons), missed prompt details is the most mentioned complaint: 53 mentions across 412 reviews.
 
 This is an independent demo. It is not made or approved by ImagineArt.
 
