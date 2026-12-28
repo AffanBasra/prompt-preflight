@@ -47,7 +47,14 @@ export function textPlace(prompt) {
 }
 
 // A sign that says "midnight sale" is not a night scene, so most checks skip quoted words.
-const withoutQuotes = (prompt) => prompt.replace(QUOTED, " ");
+const withoutQuotes = (prompt) => prompt.replace(QUOTED, " , "); // the comma keeps the words on each side apart
+
+// True when the words just before position i say no: "not an Instagram story", "without the three chairs".
+// Only small words may sit in between, so "no text on a YouTube thumbnail" still asks for a thumbnail.
+// "Do not make the story too busy" still wants the story, and a "no" does not carry over to the next line.
+const SAYS_NO = /\b(?:not|no|without|never|avoid|exclude|excluding|except|(?:don|doesn|isn|shouldn)['’]t)[^\S\n]+(?:(?:want|make(?!\s+(?:the|this)\b)|include|show|add|use|have|be|like|it|this|as|in|for|at|on|a|an|the|any|of)[^\S\n]+){0,4}$/i;
+const saidNoTo = (text, i) => SAYS_NO.test(text.slice(0, i));
+const asksFor = (re, text) => [...text.matchAll(new RegExp(re.source, "gi"))].some((m) => !saidNoTo(text, m.index));
 
 const FORMATS = [
   [/\b(instagram|insta|ig|facebook|whatsapp|snapchat) (story|stories|status)\b|\bstory (poster|ad|post|for (instagram|facebook|whatsapp|snapchat))\b/i, "9:16", "a story"],
@@ -62,14 +69,16 @@ const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 // What shape does the prompt itself ask for?
 export function wantedRatio(prompt) {
   const text = withoutQuotes(prompt);
-  // 9:16, 9x16 or 1080x1920, but not "not 9:16", "4:3 pm" or "2x3 grid"
-  const typed = /(?<!\bnot )\b(\d{1,4})\s*[:x]\s*(\d{1,4})\b(?!\s*(am|pm|a\.m|p\.m|grid)\b)/gi;
-  for (const [, w, h] of text.matchAll(typed)) {
+  // 9:16, 9x16 or 1080x1920, but not "4:3 pm" or "2x3 grid"
+  const typed = /\b(\d{1,4})\s*[:x]\s*(\d{1,4})\b(?!\s*(am|pm|a\.m|p\.m|grid)\b)/gi;
+  for (const match of text.matchAll(typed)) {
+    if (saidNoTo(text, match.index)) continue;
+    const [, w, h] = match;
     const d = +w >= 100 ? gcd(+w, +h) || 1 : 1; // only pixel sizes are reduced, so "4x4 truck" is not 1:1
     const ratio = `${w / d}:${h / d}`;
     if (RATIOS.includes(ratio)) return { ratio, why: `Your prompt says ${w}:${h}` };
   }
-  for (const [re, ratio, label] of FORMATS) if (re.test(text)) return { ratio, why: `Your prompt asks for ${label}, which is ${ratio}` };
+  for (const [re, ratio, label] of FORMATS) if (asksFor(re, text)) return { ratio, why: `Your prompt asks for ${label}, which is ${ratio}` };
   return null;
 }
 
@@ -81,13 +90,15 @@ const isPlural = (word) => PLURALS.includes(word) || (/[^su]s$/.test(word) && !N
 
 // Finds "three white cups" as { n: 3, thing: "cups" }.
 // From each number it reads up to five words ahead, to the first plural.
-export function counts(prompt) {
+// With saidNo = true it returns the ones the prompt says no to, like "without three chairs".
+export function counts(prompt, saidNo = false) {
   const scene = withoutQuotes(prompt).toLowerCase().replace(/\bf\/[\d.]+|\d+\.\d+/g, " "); // drop lens settings like f/1.8
-  const words = scene.match(/[a-z0-9:'-]+/g) ?? [];
+  const matches = [...scene.matchAll(/[a-z0-9:'-]+/g)];
+  const words = matches.map((m) => m[0]);
   const found = [];
   words.forEach((word, i) => {
     const n = Object.hasOwn(NUMBERS, word) ? NUMBERS[word] : /^([2-9]|10)$/.test(word) ? Number(word) : 0;
-    if (!n) return;
+    if (!n || saidNoTo(scene, matches[i].index) !== saidNo) return;
     for (const next of words.slice(i + 1, i + 6)) {
       if (STOP_WORDS.includes(next) || Object.hasOwn(NUMBERS, next)) return;
       if (isPlural(next)) { found.push({ n, thing: next }); return; }
@@ -141,8 +152,9 @@ export function check(prompt, settings) {
     out.push({ id: "text-model", level: "stop", title: `${m.name} is not the pick for words`, body: "Your image must show exact words. ImagineArt's own guide suggests other models for text and posters." + (pick ? "" : ` None of the ones here list ${settings.ratio}, so try another shape.`), fix: usePick });
   }
   for (const [a, b, x, y] of CLASHES) {
-    if (a.test(scene) && b.test(scene)) out.push({ id: `clash-${x}`, level: "look", title: `${x[0].toUpperCase()}${x.slice(1)} or ${y}?`, body: "Your prompt mentions both. If you did not mean to, keep one. This is our own rule, not ImagineArt's.", fix: null });
+    if (asksFor(a, scene) && asksFor(b, scene)) out.push({ id: `clash-${x}`, level: "look", title: `${x[0].toUpperCase()}${x.slice(1)} or ${y}?`, body: "Your prompt mentions both. If you did not mean to, keep one. This is our own rule, not ImagineArt's.", fix: null });
   }
+  // This one ignores "not" on purpose: a false warning is safer than a leak.
   if (PRIVATE.test(scene) && settings.visibility === "public") {
     out.push({ id: "private", level: "stop", title: "This would be public", body: "Your prompt sounds private, and visibility is set to Public. Private images need a paid plan. Spotting private words is our own rule.", fix: { label: "Set to Private", set: { visibility: "private" } } });
   }
@@ -208,6 +220,11 @@ export function verifyRewrite(before, after) {
   const newCounts = counts(after);
   for (const c of counts(before)) {
     if (!newCounts.some((d) => d.n === c.n && d.thing === c.thing)) problems.push(`It lost "${c.n} ${c.thing}"`);
+  }
+  const oldCounts = counts(before);
+  for (const c of counts(before, true)) {
+    const same = (d) => d.n === c.n && d.thing === c.thing;
+    if (newCounts.some(same) && !oldCounts.some(same)) problems.push(`It now asks for "${c.n} ${c.thing}", which you said no to`);
   }
   if (wantedRatio(before)?.ratio !== wantedRatio(after)?.ratio) problems.push("It changed the shape you asked for");
   if (after.length > MAX_PROMPT) problems.push("It is too long");
