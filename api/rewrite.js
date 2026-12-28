@@ -10,7 +10,7 @@ Rules:
 - Keep every phrase in double quotes exactly as written, still in double quotes. Never add new quoted words.
 - Keep every number and the thing it counts, for example "three cups".
 - If the prompt names a shape or format, such as "9:16" or "Instagram story", keep those exact words. If it names none, do not add one.
-- Keep every detail in the prompt. Do not leave any out.
+- Keep every detail in the prompt. Do not leave any out. If the prompt says "no", "not" or "without" something, keep saying so.
 - Put the subject first, then setting, light and camera or style. Say where any words go.
 - Do not add places, brands, people or objects that were not asked for. If the prompt has no light or style, you may add a few words of each.
 - Use under 90 words of plain English. Start with a capital letter.

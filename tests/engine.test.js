@@ -105,3 +105,28 @@ test("apply all settles for every model and resolution", () => {
     assert.deepEqual(check('9:16 "SALE"', s), [], `${m.id} ${resolution}`);
   }
 });
+test("saying no to a shape does not ask for it", () => {
+  for (const p of ["poster, not an Instagram story", "I don't want a YouTube thumbnail", "without the Instagram story look", "not 9:16", "not in 9:16", "do not make it 9:16"]) assert.equal(wantedRatio(p), null, p);
+  assert.equal(wantedRatio("not an Instagram story, a YouTube thumbnail").ratio, "16:9");
+  assert.equal(wantedRatio("not 9:16 but 4:5").ratio, "4:5");
+  for (const p of ["no text on a YouTube thumbnail", "no text YouTube thumbnail", "no people, YouTube thumbnail", "not only a YouTube thumbnail", "no one in a YouTube thumbnail"]) assert.equal(wantedRatio(p)?.ratio, "16:9", p);
+});
+test("saying no to a count or a clash, but never losing a warning", () => {
+  assert.deepEqual(counts("a room without three chairs"), []);
+  assert.deepEqual(counts("a room without three chairs", true), [{ n: 3, thing: "chairs" }]);
+  assert.deepEqual(counts("no people, three cups"), [{ n: 3, thing: "cups" }]);
+  assert.deepEqual(counts("no more than three cups"), [{ n: 3, thing: "cups" }]);
+  assert.deepEqual(counts("not two but three cups"), [{ n: 3, thing: "cups" }]);
+  assert.ok(!ids("street at night, no bright sunlight").some((i) => i.startsWith("clash")));
+  assert.ok(ids("street at night, bright sunlight").some((i) => i.startsWith("clash")));
+  for (const p of ["product not announced yet", "New speaker, do not show before launch", "do not make this unreleased speaker look cheap"]) assert.ok(ids(p).includes("private"), p);
+  assert.deepEqual(counts("don't make the three cups overlap"), [{ n: 3, thing: "cups" }]);
+  assert.equal(wantedRatio("do not make the Instagram story too busy").ratio, "9:16");
+  assert.equal(wantedRatio('no "SALE" on the YouTube thumbnail').ratio, "16:9");
+  assert.equal(wantedRatio("Text: no\nInstagram story").ratio, "9:16");
+});
+test("a rewrite may not turn a no into a yes", () => {
+  assert.equal(verifyRewrite("a room without three chairs", "A room with three chairs").length, 1);
+  assert.equal(verifyRewrite("poster, not an Instagram story", "An Instagram story poster").length, 1);
+  assert.deepEqual(verifyRewrite("a room without three chairs", "A bright room without three chairs"), []);
+});

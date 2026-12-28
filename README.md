@@ -101,7 +101,8 @@ docker run -p 3000:3000 --env-file .env preflight
 - Prices are starting prices: base credits from their [help center](https://docs.imagine.art/image-tools/image-credits), read on 26 December 2026. They do not say which quality that assumes. A higher resolution, a larger shape or the prompt enhancer can cost more.
 - The models, prices and shapes are copied by hand, so they go out of date when ImagineArt changes them.
 - Clashes, private words and the 12 word limit are my own rules, not ImagineArt's.
-- It only sees exact words in double quotes, and does not understand "no" or "without".
+- It only sees exact words in double quotes.
+- It understands "no", "not" and "without" right before the thing, as in "not an Instagram story". It can miss longer ones, like "not the usual Instagram story".
 - The rewrite check covers words, counts and shape. It does not judge whether the new prompt is better.
 - The request limit is light. Vercel can run several copies of the function and each keeps its own count, so more than six a minute can get through.
 - It has not been tested with real users yet. The number to measure is how many people keep the first image they generate, with and without the check.
